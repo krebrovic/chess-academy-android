@@ -15,12 +15,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Unpack Android project
-        run: |
-          unzip -q chess-academy-android-starter.zip -d source
-          PROJECT_DIR="$(find source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -33,5 +27,11 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-        
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: chess-academy-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
