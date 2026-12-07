@@ -61,9 +61,9 @@ data class TacticalLesson(
                 title = "Légal Trap",
                 tag = "PHILIDOR DEFENCE • QUEEN TRAP",
                 summary = "A pinned knight can sometimes move anyway when a mating attack is stronger than the queen.",
-                context = "Position after 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3. Black's bishop on g4 pins the knight on f3 to the queen.",
+                context = "Position after 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6. Black's bishop on g4 pins the knight on f3 to the queen.",
                 objective = "Ignore the apparent pin and play Nxe5! If Black greedily takes your queen, finish with the mating sequence.",
-                setupMoves = listOf("e2e4","e7e5","g1f3","d7d6","f1c4","c8g4","b1c3"),
+                setupMoves = listOf("e2e4","e7e5","g1f3","d7d6","f1c4","c8g4","b1c3","g7g6"),
                 whiteMoves = listOf("f3e5","c4f7","c3d5"),
                 blackReplies = listOf("g4d1","e8e7",null),
                 stepFeedback = listOf(
