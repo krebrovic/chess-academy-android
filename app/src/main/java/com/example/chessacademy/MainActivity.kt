@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -63,7 +66,7 @@ private fun AcademyApp(completed: Int, onComplete: () -> Unit) {
                 when (tab) {
                     "Home" -> HomeScreen(completed, onOpen = { selected = it }, onNavigate = { tab = it })
                     "Openings" -> OpeningsScreen(onOpen = { selected = it })
-                    "Tactics" -> LearningPlaceholder("Tactics Academy", "Train forks, pins, skewers, discovered attacks and mating patterns.", "Your first exercise pack will be added next.")
+                    "Tactics" -> TacticsAcademy(onComplete = onComplete)
                     "Progress" -> ProgressScreen(completed)
                 }
                 NavigationBar(containerColor = Panel, contentColor = Green) {
