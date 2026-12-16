@@ -64,10 +64,11 @@ private fun AcademyApp(completed: Int, onComplete: () -> Unit) {
                     "Home" -> HomeScreen(completed, onOpen = { selected = it }, onNavigate = { tab = it })
                     "Openings" -> OpeningsScreen(onOpen = { selected = it })
                     "Tactics" -> TacticsAcademy(onComplete = onComplete)
+                    "Endgames" -> EndgameAcademy(onComplete = onComplete)
                     "Progress" -> ProgressScreen(completed)
                 }
                 NavigationBar(containerColor = Panel, contentColor = Green) {
-                    listOf("Home" to Icons.Default.Home, "Openings" to Icons.Default.MenuBook, "Tactics" to Icons.Default.Bolt, "Progress" to Icons.Default.Insights).forEach { (name, icon) ->
+                    listOf("Home" to Icons.Default.Home, "Openings" to Icons.Default.MenuBook, "Tactics" to Icons.Default.Bolt, "Endgames" to Icons.Default.SportsKabaddi, "Progress" to Icons.Default.Insights).forEach { (name, icon) ->
                         NavigationBarItem(selected = tab == name, onClick = { tab = name }, icon = { Icon(icon, null) }, label = { Text(name) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = Green, indicatorColor = Color(0xFF2B3B30), unselectedTextColor = Muted))
                     }
                 }
@@ -96,6 +97,7 @@ private fun HomeScreen(completed: Int, onOpen: (Opening) -> Unit, onNavigate: (S
         item { SectionTitle("Continue learning", "Pick up where you left off") }
         item { FeatureCard("Opening Academy", "Classical openings, plans and traps", "♜", Green) { onNavigate("Openings") } }
         item { FeatureCard("Tactics Academy", "Forks, pins, combinations and defence", "⚔", Color(0xFFE3B66E)) { onNavigate("Tactics") } }
+        item { FeatureCard("Endgame Academy", "Convert advantages, stop pawns and deliver mate", "♚", Green) { onNavigate("Endgames") } }
         item { SectionTitle("Start with the classics", "A small, curated starter library") }
         items(ChessContent.openings.take(3)) { opening -> OpeningRow(opening) { onOpen(opening) } }
         item { Text("Works offline • Your progress stays on this device", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
