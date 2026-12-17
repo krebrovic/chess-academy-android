@@ -1,6 +1,7 @@
 package com.example.chessacademy
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,175 +14,267 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.bhlangonijr.chesslib.Board
+import com.github.bhlangonijr.chesslib.Piece
+import com.github.bhlangonijr.chesslib.Side
+import com.github.bhlangonijr.chesslib.Square
+import com.github.bhlangonijr.chesslib.move.Move
+import kotlin.random.Random
 
 private val EndPanel = Color(0xFF1A251F)
 private val EndGreen = Color(0xFF9BCB83)
 private val EndMuted = Color(0xFF9BA99F)
+private val LightSquare = Color(0xFFE6E2D3)
+private val DarkSquare = Color(0xFF78917C)
 
-private data class EndgameQuestion(
-    val prompt: String,
-    val options: List<String>,
-    val correct: Int,
-    val explanation: String,
-    val boardHint: String
-)
-
-private data class EndgameDrill(
+private data class EndgamePosition(
     val id: String,
     val title: String,
     val subtitle: String,
-    val intro: String,
-    val questions: List<EndgameQuestion>,
-    val takeaway: String
+    val fen: String,
+    val goal: String,
+    val tip: String
 )
 
-private val endgameDrills = listOf(
-    EndgameDrill(
-        id = "rook-mate",
-        title = "Rook + king vs lone king",
-        subtitle = "Basic checkmate technique",
-        intro = "Your extra material is overwhelming. The goal is not to chase the king with checks; use the rook to take away space, bring your king closer, then shrink the box.",
-        questions = listOf(
-            EndgameQuestion("What should your rook do first when the enemy king is in the centre?", listOf("Give random checks from behind", "Cut the king off along a rank or file", "Sacrifice itself to force the king forward"), 1, "Correct. The rook acts like a fence. It restricts the enemy king to one side of the board while your king walks closer.", "ROOK = FENCE"),
-            EndgameQuestion("Your rook has restricted the king. What should your own king do?", listOf("Approach safely to support the rook and take away escape squares", "Stay on the opposite side of the board", "Chase the king alone"), 0, "Exactly. The king is an attacking piece in the endgame. Bring it close enough to control key squares, while keeping the rook safe.", "KING = SUPPORT"),
-            EndgameQuestion("The enemy king is near the edge and your king is close. What is the general finishing method?", listOf("Keep shrinking the box with rook moves, using checks when useful", "Keep checking from the same distance", "Move the rook next to the enemy king unprotected"), 0, "Yes. Restrict, approach, restrict again. The rook delivers mate when the king has no legal escape squares and the checking rook is protected or cannot be captured.", "SHRINK THE BOX")
-        ),
-        takeaway = "Remember the sequence: cut off the king → bring your king closer → take away another rank/file → deliver a safe checkmate. Never leave the rook hanging next to the king."
+private val playableEndgames = listOf(
+    EndgamePosition(
+        "rook", "Rook + king vs king", "Learn the box-and-shrink method",
+        "8/8/8/8/8/2k5/8/4K2R w - - 0 1",
+        "Checkmate the black king. Use your rook as a fence, then bring your king closer.",
+        "The rook should cut off a rank or file. Your king does the close work; don't give endless checks."
     ),
-    EndgameDrill(
-        id = "queen-mate",
-        title = "Queen + king vs lone king",
-        subtitle = "Boxing the king in safely",
-        intro = "The queen is powerful enough to force the king to the edge, but careless checks can cause stalemate or let the queen get captured. Your king helps control escape squares.",
-        questions = listOf(
-            EndgameQuestion("How should you use the queen to restrict the enemy king?", listOf("Keep the queen a safe distance away, controlling a rank/file", "Put the queen directly beside the king every move", "Give checks even if they let the king escape"), 0, "Correct. Use the queen to make a smaller box. Avoid unnecessary proximity: the opposing king can attack a queen that gets too close.", "QUEEN = MOVING WALL"),
-            EndgameQuestion("Why bring your own king closer?", listOf("It controls escape squares and helps make the mating net safe", "It is not useful once you have a queen", "To block your queen's checks"), 0, "Exactly. Your king is part of the mating net. The queen restricts; your king takes away the remaining squares.", "KING = NET"),
-            EndgameQuestion("The enemy king is trapped in the corner. What must you avoid?", listOf("Stalemating it by taking away every legal move without giving check", "Checking with the queen when it is protected", "Keeping your king nearby"), 0, "Right. Stalemate is a draw. Before the final move, make sure the enemy king is actually in check and has no legal move.", "CHECKMATE, NOT STALEMATE")
-        ),
-        takeaway = "Build a box with the queen, bring your king closer, and keep shrinking the box. Before the final move, distinguish checkmate from stalemate."
+    EndgamePosition(
+        "queen", "Queen + king vs king", "Build a safe mating net",
+        "8/8/8/8/8/2k5/8/4K2Q w - - 0 1",
+        "Checkmate the black king without stalemating it.",
+        "Use the queen to shrink the box, but keep it safe from the enemy king. Bring your king closer."
     ),
-    EndgameDrill(
-        id = "passed-pawn",
-        title = "Stop the passed pawn",
-        subtitle = "Don't let the opponent promote",
-        intro = "A passed pawn can be more dangerous than several pieces if it is close to promotion. When the opponent has a runner, stopping it becomes your first priority.",
-        questions = listOf(
-            EndgameQuestion("Your opponent has a passed pawn one square from promotion. You have a rook and two bishops. What comes first?", listOf("Hunt the enemy king", "Stop or eliminate the passed pawn immediately", "Push your own pawn on the other side"), 1, "Correct. A pawn one step from promotion is an emergency. Use the rook to blockade or capture it, or calculate a forcing check that stops promotion.", "PROMOTION THREAT = URGENT"),
-            EndgameQuestion("Where is a rook often strongest against a passed pawn?", listOf("Behind the passed pawn, where it can support or stop its advance", "On the opposite edge, away from the pawn", "Beside your own king doing nothing"), 0, "Yes. A rook behind a passed pawn is active: it can support your own passer or attack the enemy pawn from behind. Sometimes blockading in front is necessary if promotion is immediate.", "ROOK ACTIVE"),
-            EndgameQuestion("You are materially winning but the opponent has a dangerous passer. What is the right mindset?", listOf("Material advantage means the pawn can be ignored", "Pause the attack, calculate the pawn race, and neutralise the passer", "Trade your rook for any random pawn"), 1, "Exactly. Count promotion moves and calculate forcing lines. Only resume the king hunt once the promotion threat is under control.", "CALCULATE THE RACE")
-        ),
-        takeaway = "Before every attack, scan for passed pawns. Count how many moves they need to promote, and compare that with your time to stop them. A passed pawn can change the evaluation completely."
+    EndgamePosition(
+        "bishops", "Two bishops vs king", "Coordinate both diagonals",
+        "8/8/8/8/8/2k5/8/2B1KB2 w - - 0 1",
+        "Use both bishops and your king to drive the black king to the edge and mate.",
+        "The bishops work best as a pair. Your king supports them and takes away escape squares."
     ),
-    EndgameDrill(
-        id = "conversion",
-        title = "Convert the material advantage",
-        subtitle = "Turn a winning position into a win",
-        intro = "When you are up several pieces, your job changes. You do not need a spectacular attack. You need to remove counterplay, keep pieces protected, and simplify when it is safe.",
-        questions = listOf(
-            EndgameQuestion("You are up a rook and two minor pieces. Your opponent has a passed pawn. What is your first scan?", listOf("Can I give check?", "Can the pawn promote, and can it be stopped?", "Can I win another pawn?"), 1, "Correct. Neutralise the opponent's only practical counterplay before starting a slow mating attack.", "REMOVE COUNTERPLAY"),
-            EndgameQuestion("Your pieces are scattered and the enemy king is running. What should you do?", listOf("Coordinate your pieces and restrict escape squares", "Send one piece after the king at a time", "Offer pieces one by one to force checks"), 0, "Exactly. A mating net is built by coordinated pieces. Each piece should cover squares or protect another attacker.", "COORDINATE"),
-            EndgameQuestion("You can safely trade your rook for the opponent's last active piece and remain with a winning king-and-pawn ending. Should you consider it?", listOf("Yes, if you have calculated the resulting pawn ending is won", "Never exchange pieces when ahead", "Only if the trade looks exciting"), 0, "Yes. Simplification is often the easiest conversion, but calculate the resulting ending first. A careless exchange can turn a win into a draw.", "SIMPLIFY WITH CALCULATION")
-        ),
-        takeaway = "Winning technique: stop counterplay, protect your pieces, coordinate, and simplify only when the resulting ending is still won. Don't rush to checkmate."
+    EndgamePosition(
+        "bishop-knight", "Bishop + knight vs king", "The most technical basic mate",
+        "8/8/8/8/8/2k5/8/2B1KN2 w - - 0 1",
+        "Try to force checkmate with bishop, knight and king. This is a difficult technique.",
+        "The mating corner must match your bishop's colour. Use the king to drive the defender toward that corner."
     )
 )
 
 @Composable
 fun EndgameAcademy(onComplete: () -> Unit) {
-    var selected by remember { mutableStateOf<String?>(null) }
-    val drill = endgameDrills.firstOrNull { it.id == selected }
-    if (drill == null) {
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var selected by remember { mutableStateOf<EndgamePosition?>(null) }
+    if (selected == null) {
+        LazyColumn(
+            Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
                 Text("ENDGAME ACADEMY", color = EndGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("Learn to finish the game", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Practice converting material advantages, delivering basic mates and stopping dangerous pawns. Each drill has questions, feedback and a takeaway.", color = EndMuted, fontSize = 14.sp)
+                Text("Play the ending", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Move the white pieces yourself. The black king is controlled by an offline opponent. Every move is checked against the chess rules.", color = EndMuted, fontSize = 14.sp)
             }
-            items(endgameDrills.size) { index ->
-                val item = endgameDrills[index]
-                Surface(color = EndPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { selected = item.id }) {
+            items(playableEndgames.size) { index ->
+                val drill = playableEndgames[index]
+                Surface(color = EndPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { selected = drill }) {
                     Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(item.subtitle.uppercase(), color = EndGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(item.intro, color = EndMuted, fontSize = 13.sp, maxLines = 3)
-                        Text("START DRILL  →", color = EndGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(drill.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(drill.subtitle.uppercase(), color = EndGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(drill.goal, color = EndMuted, fontSize = 13.sp)
+                        Text("PLAY POSITION  →", color = EndGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            item { Text("Training principle: when ahead, don't rush. Remove counterplay first.", color = EndMuted, fontSize = 12.sp) }
+            item { Text("Training note: these are real chess positions with legal moves, not multiple-choice questions.", color = EndMuted, fontSize = 12.sp) }
         }
     } else {
-        EndgameDrillScreen(drill, onBack = { selected = null }, onComplete = onComplete)
+        PlayableEndgameScreen(
+            position = selected!!,
+            onBack = { selected = null },
+            onComplete = onComplete
+        )
     }
 }
 
 @Composable
-private fun EndgameDrillScreen(drill: EndgameDrill, onBack: () -> Unit, onComplete: () -> Unit) {
-    var questionIndex by remember(drill.id) { mutableIntStateOf(0) }
-    var selectedAnswer by remember(drill.id) { mutableIntStateOf(-1) }
-    var answered by remember(drill.id) { mutableStateOf(false) }
-    var correctCount by remember(drill.id) { mutableIntStateOf(0) }
-    val finished = questionIndex >= drill.questions.size
-    val question = drill.questions.getOrNull(questionIndex)
+private fun PlayableEndgameScreen(
+    position: EndgamePosition,
+    onBack: () -> Unit,
+    onComplete: () -> Unit
+) {
+    var fen by remember(position.id) { mutableStateOf(position.fen) }
+    var selectedSquare by remember(position.id) { mutableStateOf<Square?>(null) }
+    var history by remember(position.id) { mutableStateOf(listOf(position.fen)) }
+    var moveLabels by remember(position.id) { mutableStateOf(emptyList<String>()) }
+    var message by remember(position.id) { mutableStateOf("Your move — White to play.") }
+    var thinking by remember(position.id) { mutableStateOf(false) }
+    var showTip by remember(position.id) { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp)) { Icon(Icons.Default.ArrowBack, null); Text(" Drills") }
-                Spacer(Modifier.weight(1f))
-                Text(if (finished) "COMPLETE" else "QUESTION ${questionIndex + 1} / ${drill.questions.size}", color = EndGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    val board = remember(fen) { Board().apply { loadFromFen(fen) } }
+    val legalMoves = remember(fen) { board.legalMoves() }
+    val isOver = board.isMated || board.isStaleMate || board.isDraw
+    val isWhiteTurn = board.sideToMove == Side.WHITE
+    val destinations = remember(fen, selectedSquare) {
+        if (selectedSquare == null) emptySet()
+        else legalMoves.filter { it.from == selectedSquare }.map { it.to }.toSet()
+    }
+
+    fun finishAfterMove(nextFen: String, label: String, userMove: Boolean) {
+        fen = nextFen
+        history = history + nextFen
+        moveLabels = moveLabels + label
+        selectedSquare = null
+        val next = Board().apply { loadFromFen(nextFen) }
+        when {
+            next.isMated -> {
+                message = if (userMove) "Checkmate! You finished the ending." else "Checkmate — the position is over."
+                if (userMove) onComplete()
             }
-            Text(drill.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(drill.intro, color = EndMuted, fontSize = 13.sp)
+            next.isStaleMate -> message = "Stalemate — draw. Try again and leave the king a legal move until the final check."
+            next.isDraw -> message = "Draw. Restart and try a different plan."
+            next.sideToMove == Side.BLACK -> message = "Black is thinking…"
+            next.isKingAttacked -> message = "Check! Find a legal response."
+            else -> message = "Your move — White to play."
         }
-        if (!finished && question != null) {
-            item {
-                Surface(color = EndPanel, shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(question.boardHint, color = EndGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(question.prompt, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+    }
+
+    fun playBlackReply(currentFen: String) {
+        val blackBoard = Board().apply { loadFromFen(currentFen) }
+        val replies = blackBoard.legalMoves()
+        if (replies.isEmpty()) return
+        // A simple offline defensive king: prefer central squares and avoid moving toward the edge.
+        val scored = replies.map { move ->
+            val test = Board().apply { loadFromFen(currentFen); doMove(move, true) }
+            val king = test.getPieceLocation(Piece.BLACK_KING).firstOrNull()
+            val file = king?.file?.ordinal ?: 3
+            val rank = king?.rank?.ordinal ?: 3
+            val centreScore = 7 - (kotlin.math.abs(file * 2 - 7) + kotlin.math.abs(rank * 2 - 7))
+            val checkPenalty = if (test.isKingAttacked) 20 else 0
+            move to (centreScore - checkPenalty + Random.nextInt(0, 3))
+        }
+        val reply = scored.maxByOrNull { it.second }!!.first
+        blackBoard.doMove(reply, true)
+        finishAfterMove(blackBoard.fen, reply.toString(), false)
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 2.dp)) {
+                Icon(Icons.Default.ArrowBack, null)
+                Text(" Drills")
             }
-            items(question.options.size) { index ->
-                val isCorrect = index == question.correct
-                val bg = if (answered && isCorrect) Color(0xFF294A35) else if (answered && index == selectedAnswer) Color(0xFF57332D) else EndPanel
-                Surface(color = bg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable(enabled = !answered) { selectedAnswer = index; answered = true; if (isCorrect) correctCount++ }) {
-                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(listOf("A","B","C")[index], color = EndGreen, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(12.dp))
-                        Text(question.options[index], color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        if (answered && isCorrect) Text("✓", color = EndGreen, fontSize = 20.sp)
-                    }
-                }
-            }
-            if (answered) {
-                item {
-                    Surface(color = EndPanel, shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (selectedAnswer == question.correct) "CORRECT" else "NOT QUITE", color = if (selectedAnswer == question.correct) EndGreen else Color(0xFFE5B078), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text(question.explanation, color = Color.White, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            Text("WHITE TO MOVE", color = EndGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(position.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(position.goal, color = EndMuted, fontSize = 13.sp)
+        Surface(color = EndPanel, shape = RoundedCornerShape(12.dp)) {
+            Text(message, color = Color.White, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
+        }
+        Column(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            for (rank in 7 downTo 0) {
+                Row(Modifier.weight(1f)) {
+                    for (file in 0..7) {
+                        val square = Square.values()[rank * 8 + file]
+                        val piece = board.getPiece(square)
+                        val isSelected = selectedSquare == square
+                        val isTarget = square in destinations
+                        val base = if ((rank + file) % 2 == 0) LightSquare else DarkSquare
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .background(if (isSelected) Color(0xFFD8B65C) else base)
+                                .then(if (isTarget) Modifier.border(3.dp, Color(0xFFB7D987)) else Modifier)
+                                .clickable(enabled = !isOver && !thinking && isWhiteTurn) {
+                                    if (selectedSquare != null && square in destinations) {
+                                        val move = legalMoves.first { it.from == selectedSquare && it.to == square }
+                                        val mover = Board().apply { loadFromFen(fen) }
+                                        mover.doMove(move, true)
+                                        val label = move.toString()
+                                        finishAfterMove(mover.fen, label, true)
+                                        if (!mover.isMated && !mover.isStaleMate && !mover.isDraw) {
+                                            thinking = true
+                                            playBlackReply(mover.fen)
+                                            thinking = false
+                                        }
+                                    } else if (piece != Piece.NONE && piece.pieceSide == Side.WHITE) {
+                                        selectedSquare = square
+                                    } else {
+                                        selectedSquare = null
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (piece != Piece.NONE) {
+                                Text(piece.fanSymbol, fontSize = 29.sp, color = if (piece.pieceSide == Side.WHITE) Color(0xFFF9F7EE) else Color(0xFF202720))
+                            }
+                            if (isTarget && piece == Piece.NONE) {
+                                Box(Modifier.size(9.dp).background(Color(0xFF42684A), RoundedCornerShape(50)))
+                            }
+                            if (file == 0) Text((rank + 1).toString(), Modifier.align(Alignment.TopStart).padding(2.dp), color = if ((rank + file) % 2 == 0) DarkSquare else LightSquare, fontSize = 8.sp)
+                            if (rank == 0) Text(('a' + file).toString(), Modifier.align(Alignment.BottomEnd).padding(2.dp), color = if ((rank + file) % 2 == 0) DarkSquare else LightSquare, fontSize = 8.sp)
                         }
                     }
-                    Button(onClick = {
-                        if (questionIndex + 1 >= drill.questions.size) { questionIndex++; onComplete() }
-                        else { questionIndex++; selectedAnswer = -1; answered = false }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (questionIndex + 1 == drill.questions.size) "Finish drill" else "Next question") }
-                }
-            }
-        } else {
-            item {
-                Surface(color = EndPanel, shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("DRILL COMPLETE", color = EndGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("$correctCount / ${drill.questions.size} correct", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Text(drill.takeaway, color = Color.White, fontSize = 14.sp)
-                        Button(onClick = { questionIndex = 0; selectedAnswer = -1; answered = false; correctCount = 0 }, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
-                    }
                 }
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    if (history.size > 1) {
+                        history = history.dropLast(2).ifEmpty { listOf(position.fen) }
+                        moveLabels = moveLabels.dropLast(minOf(2, moveLabels.size))
+                        fen = history.last()
+                        selectedSquare = null
+                        message = "Previous position restored."
+                    }
+                },
+                enabled = history.size > 1,
+                modifier = Modifier.weight(1f)
+            ) { Text("Undo") }
+            OutlinedButton(
+                onClick = {
+                    fen = position.fen
+                    history = listOf(position.fen)
+                    moveLabels = emptyList()
+                    selectedSquare = null
+                    message = "Position reset. Your move — White to play."
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Restart") }
+            OutlinedButton(onClick = { showTip = !showTip }, modifier = Modifier.weight(1f)) { Text("Hint") }
+        }
+        if (showTip) {
+            Surface(color = EndPanel, shape = RoundedCornerShape(12.dp)) {
+                Text(position.tip, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+            }
+        }
+        if (isOver) {
+            Text(
+                when {
+                    board.isMated -> "CHECKMATE"
+                    board.isStaleMate -> "STALEMATE"
+                    else -> "DRAW"
+                },
+                color = EndGreen, fontWeight = FontWeight.Bold, fontSize = 15.sp
+            )
+            Button(onClick = {
+                fen = position.fen
+                history = listOf(position.fen)
+                moveLabels = emptyList()
+                selectedSquare = null
+                message = "Position reset. Your move — White to play."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Play again") }
+        }
+        Text("Moves: " + (moveLabels.takeLast(8).joinToString("  ").ifBlank { "—" }), color = EndMuted, fontSize = 11.sp)
+        Text("Offline opponent: legal king moves with a basic edge-avoidance strategy. It is a training defender, not a full-strength chess engine.", color = EndMuted, fontSize = 10.sp)
     }
 }
