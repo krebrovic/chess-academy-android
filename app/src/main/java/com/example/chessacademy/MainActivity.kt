@@ -49,7 +49,7 @@ private fun AcademyApp(completed: Int, onComplete: () -> Unit) {
     var tab by remember { mutableStateOf("Home") }
     var selected by remember { mutableStateOf<Opening?>(null) }
     Surface(Modifier.fillMaxSize(), color = Ink) {
-        Column {
+        Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("CHESS ACADEMY", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -57,26 +57,34 @@ private fun AcademyApp(completed: Int, onComplete: () -> Unit) {
                 }
                 Surface(color = Panel, shape = CircleShape) { Text("♞", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Green, fontSize = 24.sp) }
             }
-            if (selected != null) {
-                LessonScreen(selected!!, onBack = { selected = null }, onComplete = onComplete)
-            } else {
-                when (tab) {
-                    "Home" -> HomeScreen(completed, onOpen = { selected = it }, onNavigate = { tab = it })
-                    "Openings" -> OpeningsScreen(onOpen = { selected = it })
-                    "Tactics" -> TacticsAcademy(onComplete = onComplete)
-                    "Endgames" -> EndgameAcademy(onComplete = onComplete)
-                    "Progress" -> ProgressScreen(completed)
-                }
-                NavigationBar(containerColor = Panel, contentColor = Green) {
-                    listOf("Home" to Icons.Default.Home, "Openings" to Icons.Default.MenuBook, "Tactics" to Icons.Default.Bolt, "Endgames" to Icons.Default.SportsKabaddi, "Progress" to Icons.Default.Insights).forEach { (name, icon) ->
-                        NavigationBarItem(selected = tab == name, onClick = { tab = name }, icon = { Icon(icon, null) }, label = { Text(name) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = Green, indicatorColor = Color(0xFF2B3B30), unselectedTextColor = Muted))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (selected != null) {
+                    LessonScreen(selected!!, onBack = { selected = null }, onComplete = onComplete)
+                } else {
+                    when (tab) {
+                        "Home" -> HomeScreen(completed, onOpen = { selected = it }, onNavigate = { tab = it })
+                        "Openings" -> OpeningsScreen(onOpen = { selected = it })
+                        "Tactics" -> TacticsAcademy(onComplete = onComplete)
+                        "Endgames" -> EndgameAcademy(onComplete = onComplete)
+                        "Progress" -> ProgressScreen(completed)
                     }
+                }
+            }
+            // Persistent navigation: remains visible inside lessons as well as academy screens.
+            NavigationBar(containerColor = Panel, contentColor = Green) {
+                listOf("Home" to Icons.Default.Home, "Openings" to Icons.Default.MenuBook, "Tactics" to Icons.Default.Bolt, "Endgames" to Icons.Default.SportsKabaddi, "Progress" to Icons.Default.Insights).forEach { (name, icon) ->
+                    NavigationBarItem(
+                        selected = tab == name && selected == null,
+                        onClick = { tab = name; selected = null },
+                        icon = { Icon(icon, null) },
+                        label = { Text(name, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(selectedTextColor = Green, indicatorColor = Color(0xFF2B3B30), unselectedTextColor = Muted)
+                    )
                 }
             }
         }
     }
 }
-
 @Composable
 private fun HomeScreen(completed: Int, onOpen: (Opening) -> Unit, onNavigate: (String) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
